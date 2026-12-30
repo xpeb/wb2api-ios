@@ -81,7 +81,6 @@ cat > "$GW/UPSTREAM.txt" <<EOF
 上游 commit: $COMMIT
 上游 ref（本次同步输入）: $REF
 网关默认版本串（构建时用 -X main.appVersion 注入日期版本）: $DEFAULT_VER
-同步时间（UTC）: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 说明: gateway/ 是该仓库的精简源码快照（cmd/server 跨平台源码、internal/、go.mod/go.sum 与运行时 go:embed 资源；已剔除 *_test.go、testdata、其它 cmd 工具与 Windows 专用桌面文件）。
 本地对上游的改动:
   1. cmd/server/main.go：main() 拆为 main() + runGateway(cfgPath)；log.Fatalf 改走 gatewayFatal、signal.NotifyContext 改走 gatewaySignalContext（scripts/patch-main.py 自动应用）。
