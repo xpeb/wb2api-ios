@@ -1,0 +1,11 @@
+上游仓库: https://github.com/misakano7545/workbuddy2api-panel
+上游 commit: a9720616c97da9fef29cff31f455ffcf67570fcf
+上游 ref（本次同步输入）: main
+网关默认版本串（构建时用 -X main.appVersion 注入日期版本）: dev
+同步时间（UTC）: 2026-12-30T15:15:37Z
+说明: gateway/ 是该仓库的精简源码快照（cmd/server 跨平台源码、internal/、go.mod/go.sum 与运行时 go:embed 资源；已剔除 *_test.go、testdata、其它 cmd 工具与 Windows 专用桌面文件）。
+本地对上游的改动:
+  1. cmd/server/main.go：main() 拆为 main() + runGateway(cfgPath)；log.Fatalf 改走 gatewayFatal、signal.NotifyContext 改走 gatewaySignalContext（scripts/patch-main.py 自动应用）。
+  2. cmd/server/gateway_entry.go：CLI 模式的 gatewayFatal / gatewaySignalContext 实现（!carchive）。
+  3. cmd/server/ios_export.go：c-archive 入口，导出 WbStart/WbStop/WbStatus/WbFree（carchive）。
+同步上游请运行 scripts/sync-gateway.sh [ref]（或在 GitHub Actions 手动运行 sync-gateway 工作流），脚本会自动保留 ios_export.go / gateway_entry.go 并重新应用补丁。

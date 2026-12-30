@@ -1,0 +1,85 @@
+name: WB2API
+
+options:
+  bundleIdPrefix: com.xpeb
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  WB2API:
+    type: application
+    platform: iOS
+    sources:
+      - path: WB2API/Sources
+      - path: WB2API/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xpeb.wb2api
+        PRODUCT_NAME: WB2API
+        # CI 会用内核 appVersion（日期版本，如 2026.12.30.2310）的前三段覆盖 MARKETING_VERSION
+        MARKETING_VERSION: "2026.12.30"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        # Go 网关静态库（libwb2api.a）由 CI 构建时用 `go build -buildmode=c-archive` 生成
+        SWIFT_OBJC_BRIDGING_HEADER: WB2API/GoLib/wb2api_bridge.h
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/WB2API/GoLib"
+        LIBRARY_SEARCH_PATHS:
+          - "$(SRCROOT)/WB2API/GoLib"
+        OTHER_LDFLAGS:
+          - "-lwb2api"
+          - "-lresolv"
+          - "-lpthread"
+          - "-framework"
+          - Security
+        # 体积优化：Release 去掉未用代码/符号，链接期裁剪
+        STRIP_INSTALLED_PRODUCT: YES
+        DEAD_CODE_STRIPPING: YES
+        SWIFT_OPTIMIZATION_LEVEL: "-Osize"
+        SWIFT_COMPILATION_MODE: wholemodule
+    info:
+      path: WB2API/Info.plist
+      properties:
+        CFBundleDisplayName: WB2API
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # 面板可指向用户自定义的 http 网关（含远端），保留任意 http 加载；只用本机/局域网时可收窄为仅 NSAllowsLocalNetworking
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        # 开启「允许局域网访问」时 iOS 会弹本地网络授权
+        NSLocalNetworkUsageDescription: 网关在局域网监听时，其它设备通过本地网络访问面板与 API。
+        UIFileSharingEnabled: false
+        ITSAppUsesNonExemptEncryption: false
+
+schemes:
+  WB2API:
+    build:
+      targets:
+        WB2API: all
+    archive:
+      customArchiveName: WB2API

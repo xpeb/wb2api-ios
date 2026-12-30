@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# 构建产物（CI 用 go build -buildmode=c-archive 生成，不入库）
+WB2API/GoLib/libwb2api.a
+WB2API/GoLib/libwb2api.h
+WB2API/Info.plist
+
+# 本地下载的构建产物
+out*/

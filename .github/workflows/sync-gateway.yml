@@ -1,0 +1,68 @@
+name: sync-gateway
+
+# 手动触发：从上游 misakano7545/workbuddy2api-panel 拉指定 ref（分支/tag/commit，默认 main）
+# 覆盖 gateway/ 源码快照并推送。用 GITHUB_TOKEN 的 push 不会触发其它 workflow，
+# 所以推送成功后在最后一步显式 dispatch iOS Build。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "上游分支 / tag / commit（默认 main）"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
+      - name: 同步 gateway/ 源码快照
+        env:
+          REF: ${{ github.event.inputs.ref || 'main' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/sync-gateway.sh "$REF"
+
+      - name: 编译校验（CLI 与 c-archive 两种模式）
+        working-directory: gateway
+        run: |
+          set -euxo pipefail
+          go build -trimpath -o /tmp/wb2api-cli ./cmd/server
+          CGO_ENABLED=1 go build -tags carchive -buildmode=c-archive -trimpath -ldflags "-s -w -X main.appVersion=dev" -o /tmp/libwb2api.a ./cmd/server
+          ls -lh /tmp/wb2api-cli /tmp/libwb2api.a
+          grep -E "WbStart|WbStop|WbStatus" /tmp/libwb2api.h
+
+      - name: 提交并推送（如有变化）
+        id: commit
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add gateway/
+          if git diff --cached --quiet; then
+            echo "无变化，不提交"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SHA=$(sed -n 's/^上游 commit: //p' gateway/UPSTREAM.txt | head -1)
+          git commit -m "chore(gateway): 同步上游 ${SHA:0:7}"
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 触发 iOS Build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ios.yml --ref main

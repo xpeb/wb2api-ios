@@ -1,0 +1,114 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'WB2API/**'
+      - 'project.yml'
+      - 'gateway/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+# 同一分支只保留最新一次构建：新推送会取消还在跑的旧构建
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 编译未签名 IPA（内嵌 Go 网关）
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+
+      - name: 计算版本号（日期版本，与上游一致）
+        run: |
+          set -euo pipefail
+          RAW=$(TZ=Asia/Shanghai date +%Y.%m.%d.%H%M)
+          APP_VERSION=$(echo "$RAW" | awk -F. '{printf "%d.%d.%d.%s", $1, $2, $3, $4}')
+          MARKETING_VERSION=$(echo "$APP_VERSION" | cut -d. -f1-3)
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "MARKETING_VERSION=$MARKETING_VERSION" >> "$GITHUB_ENV"
+          echo "网关版本：$APP_VERSION，App 版本：$MARKETING_VERSION"
+
+      - name: 编译 Go 网关为 iOS 静态库（c-archive）
+        working-directory: gateway
+        run: |
+          set -euxo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          CC=$(xcrun --sdk iphoneos -f clang)
+          export GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC
+          export CGO_CFLAGS="-isysroot $SDK -miphoneos-version-min=27.0 -arch arm64"
+          export CGO_LDFLAGS="-isysroot $SDK -miphoneos-version-min=27.0 -arch arm64"
+          go build -tags carchive -buildmode=c-archive -trimpath \
+            -ldflags "-s -w -buildid= -X main.appVersion=$APP_VERSION" \
+            -gcflags "all=-dwarf=false" \
+            -o ../WB2API/GoLib/libwb2api.a ./cmd/server
+          ls -lh ../WB2API/GoLib/libwb2api.a ../WB2API/GoLib/libwb2api.h
+          grep -E "WbStart|WbStop|WbStatus" ../WB2API/GoLib/libwb2api.h
+          strings ../WB2API/GoLib/libwb2api.a | grep -q "$APP_VERSION" && echo "已注入网关版本串 $APP_VERSION"
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 选择 Xcode
+        run: |
+          CANDIDATE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "使用 $CANDIDATE"
+          sudo xcode-select -s "$CANDIDATE"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+
+      - name: 编译真机包（未签名）
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project WB2API.xcodeproj \
+            -scheme WB2API \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath .build \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            | tee /tmp/build.log | tail -80
+
+      - name: 打包 IPA
+        run: |
+          set -euo pipefail
+          APP=$(find .build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "app: $APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          rm -rf /tmp/ipa && mkdir -p /tmp/ipa/Payload
+          cp -R "$APP" /tmp/ipa/Payload/
+          rm -rf /tmp/ipa/Payload/*.app/_CodeSignature || true
+          cd /tmp/ipa && zip -qry WB2API-unsigned.ipa Payload
+          ls -lh WB2API-unsigned.ipa
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: WB2API-unsigned-ipa
+          path: /tmp/ipa/WB2API-unsigned.ipa
+          retention-days: 30
+
+      - name: 失败时上传日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: ignore
+          retention-days: 7
