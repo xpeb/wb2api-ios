@@ -53,7 +53,8 @@ jobs:
             -o ../WB2API/GoLib/libwb2api.a ./cmd/server
           ls -lh ../WB2API/GoLib/libwb2api.a ../WB2API/GoLib/libwb2api.h
           grep -E "WbStart|WbStop|WbStatus" ../WB2API/GoLib/libwb2api.h
-          strings ../WB2API/GoLib/libwb2api.a | grep -q "$APP_VERSION" && echo "已注入网关版本串 $APP_VERSION"
+          strings ../WB2API/GoLib/libwb2api.a > /tmp/archive-strings.txt
+          grep -q "$APP_VERSION" /tmp/archive-strings.txt && echo "已注入网关版本串 $APP_VERSION"
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
