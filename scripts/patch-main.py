@@ -39,7 +39,7 @@ old_head = """\tflag.Parse()
 \tloadedFrom := *cfgPath
 """
 new_head = """\tflag.Parse()
-\trunGateway(*cfgPath)
+\trunGateway(@@CFG_PATH_PTR@@)
 }
 
 // runGateway 是网关主流程（原 main 函数体），从 main 拆出来供 iOS 静态库
@@ -58,6 +58,8 @@ cfg_uses = src.count("*cfgPath")
 if cfg_uses < 5:
     sys.exit(f"patch-main: 只剩 {cfg_uses} 处 *cfgPath，上游 main.go 可能已重构，请检查 scripts/patch-main.py")
 src = src.replace("*cfgPath", "cfgPath")
+# main() 里传给 runGateway 的仍是指针（占位符保护，避免被上面的全局替换误伤）
+sub_once("@@CFG_PATH_PTR@@", "*cfgPath")
 
 # 4) 致命错误改走 gatewayFatal：carchive 下 panic 成错误，不让 os.Exit 杀掉宿主 App。
 fatal_uses = src.count("log.Fatalf(")

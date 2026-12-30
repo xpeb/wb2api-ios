@@ -76,7 +76,7 @@ func main() {
 	}
 	cfgPath := flag.String("config", "config.json", "配置文件路径（默认当前目录 config.json；不存在时自动生成推荐配置）")
 	flag.Parse()
-	runGateway(cfgPath)
+	runGateway(*cfgPath)
 }
 
 // runGateway 是网关主流程（原 main 函数体），从 main 拆出来供 iOS 静态库
