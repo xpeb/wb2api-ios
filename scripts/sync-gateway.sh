@@ -45,7 +45,7 @@ done
 
 # 2) 清掉旧快照，拷入新快照
 rm -rf "$GW/cmd" "$GW/internal"
-mkdir -p "$GW/cmd/server" "$GW/internal"
+mkdir -p "$GW/cmd/server"
 
 cp "$SRC/go.mod" "$SRC/go.sum" "$GW/"
 
@@ -59,7 +59,7 @@ for f in "$SRC"/cmd/server/*.go; do
 done
 
 # internal：全部非测试源码；保留运行时 go:embed 资源（panel 前端 / prompt / model.json）
-cp -R "$SRC/internal" "$GW/internal"
+cp -R "$SRC/internal" "$GW/"
 find "$GW/internal" -name '*_test.go' -type f -delete
 find "$GW/internal" -type d -name testdata -prune -exec rm -rf {} +
 rm -f "$GW/internal/ratelimit/README.md"
