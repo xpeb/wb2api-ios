@@ -36,7 +36,7 @@ jobs:
           MARKETING_VERSION=$(echo "$APP_VERSION" | cut -d. -f1-3)
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "MARKETING_VERSION=$MARKETING_VERSION" >> "$GITHUB_ENV"
-          echo "网关版本：$APP_VERSION，App 版本：$MARKETING_VERSION"
+          echo "网关版本：${APP_VERSION}，App 版本：${MARKETING_VERSION}"
 
       - name: 编译 Go 网关为 iOS 静态库（c-archive）
         working-directory: gateway
@@ -54,7 +54,7 @@ jobs:
           ls -lh ../WB2API/GoLib/libwb2api.a ../WB2API/GoLib/libwb2api.h
           grep -E "WbStart|WbStop|WbStatus" ../WB2API/GoLib/libwb2api.h
           strings ../WB2API/GoLib/libwb2api.a > /tmp/archive-strings.txt
-          grep -q "$APP_VERSION" /tmp/archive-strings.txt && echo "已注入网关版本串 $APP_VERSION"
+          grep -q "$APP_VERSION" /tmp/archive-strings.txt && echo "已注入网关版本串 ${APP_VERSION}"
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
